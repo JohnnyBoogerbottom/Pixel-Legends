@@ -35,9 +35,9 @@ Object.assign(STR.en,{
  have:n=>'You already have '+n+((typeof G!=='undefined'&&G&&(G.unl||G.mode==='sandbox'))?'':'/5'),pgLab:(a,b)=>`PAGE ${a} / ${b}`
 });
 
-// Cheat-Code "deviam"
-Object.assign(STR.de,{cheatOn:'DEVIAM aktiv: alles freigeschaltet, unendlich Münzen! Mit "Upgrades zurücksetzen" wieder zurück.',cheatHave:'DEVIAM ist schon aktiv. Zum Beenden: "Upgrades zurücksetzen".',cheatOff:n=>`Cheat beendet: alter Stand wiederhergestellt (${n} Münzen).`});
-Object.assign(STR.en,{cheatOn:'DEVIAM active: everything unlocked, infinite coins! Press "Reset upgrades" to go back.',cheatHave:'DEVIAM is already active. To end it: "Reset upgrades".',cheatOff:n=>`Cheat ended: previous state restored (${n} coins).`});
+// Cheat-Code
+Object.assign(STR.de,{cheatOn:'Cheat aktiv: alles freigeschaltet, unendlich Münzen! Mit "Upgrades zurücksetzen" wieder zurück.',cheatHave:'Cheat ist schon aktiv. Zum Beenden: "Upgrades zurücksetzen".',cheatOff:n=>`Cheat beendet: alter Stand wiederhergestellt (${n} Münzen).`});
+Object.assign(STR.en,{cheatOn:'Cheat active: everything unlocked, infinite coins! Press "Reset upgrades" to go back.',cheatHave:'Cheat is already active. To end it: "Reset upgrades".',cheatOff:n=>`Cheat ended: previous state restored (${n} coins).`});
 
 // Sandbox: Karten unbegrenzt stapelbar (Shift+Klick = +10)
 Object.assign(STR.de,{sbCardsInfo:n=>`Wähle oben eine Seltenheit, dann klicke eine Fähigkeit an, um die Karte zu bekommen (Shift + Klick = +10, unbegrenzt stapelbar). Du hast ${n} Karten.`});

@@ -127,9 +127,13 @@ document.querySelectorAll('.dbtn').forEach(b=>b.addEventListener('click',()=>{sa
 $('bPlay').onclick=()=>{renderMenu();showOv('menu');};
 $('bOpt').onclick=()=>{applyLang();showOv('options');};
 $('bOptBack').onclick=()=>showOv('title');
-// ---- Code-Feld in den Optionen: "idcaboutthegame" schaltet den Drachenritter frei ----
-// ---- Code-Feld in den Optionen: "deviam" schaltet alles frei + unendlich Muenzen (Reset-Button stellt den alten Stand wieder her) ----
-const SECRET_CODE='deviam';
+// ---- Code-Feld in den Optionen (der Code selbst steht nicht im Klartext hier, nur sein SHA-256-Hash) ----
+const SECRET_HASH='cc57603dccaf824e5a23b94990f48dfb46544902cb9f667a3c3070f3e9fb6974';
+function codeHash(s){
+  if(!window.crypto||!crypto.subtle)return Promise.resolve('');
+  const b=new TextEncoder().encode('pixellegends|'+s);
+  return crypto.subtle.digest('SHA-256',b).then(r=>Array.from(new Uint8Array(r),x=>x.toString(16).padStart(2,'0')).join(''));
+}
 (function(){
   const st=document.createElement('style');
   st.textContent='#codeBox .orow,#saveBox .orow{margin:8px 0}'
@@ -140,7 +144,7 @@ const SECRET_CODE='deviam';
   document.head.appendChild(st);
 })();
 let upArm=false,upTm=0;
-// ---- Cheat-Modus (Code "deviam"): alles frei, unendlich Muenzen; Reset-Button stellt den Stand davor wieder her ----
+// ---- Cheat-Modus: alles frei, unendlich Muenzen; Reset-Button stellt den Stand davor wieder her ----
 function devCheatOn(){
   const msg=$('codeMsg');
   if(save.cheat){msg.style.color='#ffd23f';msg.textContent=t('cheatHave');return;}
@@ -178,11 +182,13 @@ function disarmUpReset(){upArm=false;clearTimeout(upTm);const b=$('bUpReset');if
   function redeem(){
     const v=inp.value.trim().toLowerCase();
     if(!v)return;
-    if(v===SECRET_CODE){devCheatOn();inp.value='';return;
+    codeHash(v).then(h=>{
+    if(h===SECRET_HASH){devCheatOn();inp.value='';return;
       if(save.secret){msg.style.color='#ffd23f';msg.textContent=t('codeHave');}
       else{save.secret=true;persist();renderMenu();msg.style.color='#7dff8a';msg.textContent=t('codeOk');sfx('level');}
       inp.value='';
     }else{msg.style.color='#ff8a8a';msg.textContent=t('codeBad');sfx('hurt');}
+    });
   }
   $('bCode').onclick=redeem;
   // Nur Upgrades zurücksetzen: alle investierten Münzen kommen zurück (zweimal klicken). Münzen, Index, Verlauf, Geheimcharakter bleiben.
