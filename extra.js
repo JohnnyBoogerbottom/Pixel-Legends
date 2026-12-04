@@ -9,7 +9,7 @@ DIFF.push({hp:3.2,dm:2.6,cnt:2.0,sp:1.3,coin:3.2});
 // Voraussetzung: 50-Wellen-Kampagne auf LEICHT (0), NORMAL (1) und SCHWER (2) geschafft. (Albtraum = 3 ist NICHT nötig.)
 const LONG_NEED=[0,1,2];
 const campDone=d=>!!(save.wins&&save.wins[d])||save.hist.some(r=>r.win&&r.mode==='campaign'&&r.diff===d&&!r.long);
-const longUnlocked=()=>LONG_NEED.every(campDone);
+const longUnlocked=()=>!!save.cheat||LONG_NEED.every(campDone);
 const longCount=()=>LONG_NEED.filter(campDone).length;
 // Name des Modus (Endbildschirm, Verlauf)
 const modeName=g=>{
@@ -34,6 +34,10 @@ Object.assign(STR.en,{
  saveExit:'SAVE & TO MENU',contRun:(c,w)=>`CONTINUE RUN: ${c} · WAVE ${w}`,runBad:'Could not save (browser storage full?).',
  have:n=>'You already have '+n+((typeof G!=='undefined'&&G&&(G.unl||G.mode==='sandbox'))?'':'/5'),pgLab:(a,b)=>`PAGE ${a} / ${b}`
 });
+
+// Cheat-Code "deviam"
+Object.assign(STR.de,{cheatOn:'DEVIAM aktiv: alles freigeschaltet, unendlich Münzen! Mit "Upgrades zurücksetzen" wieder zurück.',cheatHave:'DEVIAM ist schon aktiv. Zum Beenden: "Upgrades zurücksetzen".',cheatOff:n=>`Cheat beendet: alter Stand wiederhergestellt (${n} Münzen).`});
+Object.assign(STR.en,{cheatOn:'DEVIAM active: everything unlocked, infinite coins! Press "Reset upgrades" to go back.',cheatHave:'DEVIAM is already active. To end it: "Reset upgrades".',cheatOff:n=>`Cheat ended: previous state restored (${n} coins).`});
 
 // Sandbox: Karten unbegrenzt stapelbar (Shift+Klick = +10)
 Object.assign(STR.de,{sbCardsInfo:n=>`Wähle oben eine Seltenheit, dann klicke eine Fähigkeit an, um die Karte zu bekommen (Shift + Klick = +10, unbegrenzt stapelbar). Du hast ${n} Karten.`});

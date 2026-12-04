@@ -39,6 +39,7 @@ const pageCount=()=>Math.max(1,Math.ceil(CHAR_IDS.length/PAGE_SIZE));
 const pageIds=()=>{if(menuPage>=pageCount())menuPage=0;return CHAR_IDS.slice(menuPage*PAGE_SIZE,menuPage*PAGE_SIZE+PAGE_SIZE);};
 const owned=id=>!CHARS[id].price||(save.own||[]).includes(id);
 function renderMenu(){
+  if(save.cheat)save.coins=999999999;
   $('coinsTop').innerHTML=coinImg()+' '+Math.floor(save.coins);
   const dk=save.opt.diff;
   $('chars').innerHTML=pageIds().map(id=>{
@@ -127,7 +128,8 @@ $('bPlay').onclick=()=>{renderMenu();showOv('menu');};
 $('bOpt').onclick=()=>{applyLang();showOv('options');};
 $('bOptBack').onclick=()=>showOv('title');
 // ---- Code-Feld in den Optionen: "idcaboutthegame" schaltet den Drachenritter frei ----
-const SECRET_CODE='idcaboutthegame';
+// ---- Code-Feld in den Optionen: "deviam" schaltet alles frei + unendlich Muenzen (Reset-Button stellt den alten Stand wieder her) ----
+const SECRET_CODE='deviam';
 (function(){
   const st=document.createElement('style');
   st.textContent='#codeBox .orow,#saveBox .orow{margin:8px 0}'
@@ -138,6 +140,28 @@ const SECRET_CODE='idcaboutthegame';
   document.head.appendChild(st);
 })();
 let upArm=false,upTm=0;
+// ---- Cheat-Modus (Code "deviam"): alles frei, unendlich Muenzen; Reset-Button stellt den Stand davor wieder her ----
+function devCheatOn(){
+  const msg=$('codeMsg');
+  if(save.cheat){msg.style.color='#ffd23f';msg.textContent=t('cheatHave');return;}
+  save.cheat={coins:save.coins,secret:!!save.secret,own:(save.own||[]).slice(),up:JSON.parse(JSON.stringify(save.up||{}))};
+  save.secret=true;
+  save.own=CHAR_IDS.filter(id=>CHARS[id].price);
+  for(const id of CHAR_IDS){const up=getUp(id);for(const u of UPS)up[u.k]=u.max;}
+  save.coins=999999999;
+  persist();renderMenu();
+  msg.style.color='#7dff8a';msg.textContent=t('cheatOn');sfx('level');
+}
+function devCheatOff(){
+  const um=$('upMsg'),b=save.cheat;
+  disarmUpReset();
+  save.coins=b.coins;save.secret=b.secret;save.own=b.own;save.up=b.up;delete save.cheat;
+  const c=(typeof sel!=='undefined')?CHARS[sel]:null;
+  if(c&&((c.price&&!owned(sel))||(c.secret&&!save.secret)))sel='mage';
+  try{const rs=JSON.parse(localStorage.getItem('pixellegends_run'));if(rs&&CHARS[rs.ch]&&((CHARS[rs.ch].price&&!owned(rs.ch))||(CHARS[rs.ch].secret&&!save.secret)))localStorage.removeItem('pixellegends_run');}catch(e){}
+  persist();renderMenu();
+  um.style.color='#7dff8a';um.textContent=t('cheatOff',Math.floor(b.coins));sfx('coin');
+}
 function disarmUpReset(){upArm=false;clearTimeout(upTm);const b=$('bUpReset');if(b)b.textContent=t('upResetBtn');}
 (function(){
   const host=$('optBox');if(!host)return;
@@ -154,7 +178,7 @@ function disarmUpReset(){upArm=false;clearTimeout(upTm);const b=$('bUpReset');if
   function redeem(){
     const v=inp.value.trim().toLowerCase();
     if(!v)return;
-    if(v===SECRET_CODE){
+    if(v===SECRET_CODE){devCheatOn();inp.value='';return;
       if(save.secret){msg.style.color='#ffd23f';msg.textContent=t('codeHave');}
       else{save.secret=true;persist();renderMenu();msg.style.color='#7dff8a';msg.textContent=t('codeOk');sfx('level');}
       inp.value='';
@@ -162,7 +186,7 @@ function disarmUpReset(){upArm=false;clearTimeout(upTm);const b=$('bUpReset');if
   }
   $('bCode').onclick=redeem;
   // Nur Upgrades zurücksetzen: alle investierten Münzen kommen zurück (zweimal klicken). Münzen, Index, Verlauf, Geheimcharakter bleiben.
-  $('bUpReset').onclick=()=>{
+  $('bUpReset').onclick=()=>{if(save.cheat){devCheatOff();return;}
     const um=$('upMsg');
     let refund=0,any=false;
     for(const id in save.up){const u=save.up[id];for(const k of UPK){const lv=u[k]||0;for(let l=0;l<lv;l++)refund+=upCost(l);if(lv>0)any=true;}}
