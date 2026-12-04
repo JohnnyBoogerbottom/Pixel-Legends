@@ -1,0 +1,173 @@
+    const up={};
+    for(const id in d.up){if(!CHARS[id]||!isObj(d.up[id]))continue;up[id]={};for(const k of UPK){const v=Number(d.up[id][k]);up[id][k]=isFinite(v)?Math.max(0,Math.min(60,Math.floor(v))):0;}}
+    return {coins:Math.max(0,d.coins),up,best:d.best,secret:!!d.secret,dex:{kills:isObj(d.dex.kills)?d.dex.kills:{},cards:isObj(d.dex.cards)?d.dex.cards:{}},hist:d.hist.slice(0,200)};
+  }catch(e){return null;}
+}
+(function(){
+  const host=$('optBox');if(!host)return;
+  const box=document.createElement('div');
+  box.id='saveBox';
+  box.innerHTML='<div class="orow"><span class="lab" data-i18n="saveLab"></span>'
+    +'<span><input id="saveIn" class="oin" type="text" autocomplete="off" spellcheck="false" style="width:260px"></span></div>'
+    +'<div class="orow" style="margin-top:8px"><span></span>'
+    +'<span><button class="lbtn" id="bSaveExp" data-i18n="saveExp"></button> <button class="lbtn" id="bSaveImp" data-i18n="saveImp"></button></span></div>'
+    +'<div id="saveMsg" class="omsg"></div>';
+  host.appendChild(box);
+  const inp=$('saveIn'),msg=$('saveMsg');
+  inp.addEventListener('keydown',e=>e.stopPropagation());
+  $('bSaveExp').onclick=async()=>{
+    disarmSaveImp();
+    const c=await makeSaveCode();
+    inp.value=c;inp.select();try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).catch(()=>{});else document.execCommand('copy');}catch(e){}
+    msg.style.color='#7dff8a';msg.textContent=t('saveCopied');
+  };
+  $('bSaveImp').onclick=async()=>{
+    if(!inp.value.trim()){disarmSaveImp();msg.style.color='#ffd23f';msg.textContent=t('saveEmpty');return;}
+    const d=await readSaveCode(inp.value);
+    if(!d){disarmSaveImp();msg.style.color='#ff8a8a';msg.textContent=t('saveBad');sfx('hurt');return;}
+    if(!saveArm){saveArm=true;$('bSaveImp').textContent=t('saveSure');clearTimeout(saveTm);saveTm=setTimeout(disarmSaveImp,4000);return;}
+    disarmSaveImp();
+    save.coins=d.coins;save.up=d.up;save.best=d.best;save.secret=d.secret;save.dex=d.dex;save.hist=d.hist;
+    if(typeof sel!=='undefined'&&CHARS[sel]&&CHARS[sel].secret&&!save.secret)sel='mage';
+    persist();renderMenu();inp.value='';
+    msg.style.color='#7dff8a';msg.textContent=t('saveOk');sfx('level');
+  };
+})();
+// ---- Kampagne geschafft: im Infinity-Modus weiterspielen (gleiche Welle, Fähigkeiten, Map) ----
+(function(){
+  const again=$('bAgain'),host=again&&again.parentNode?again.parentNode:$('over');
+  const box=document.createElement('div');
+  box.id='overCont';box.style.cssText='display:none;margin:12px 0;text-align:center;width:100%';
+  box.innerHTML='<div data-i18n="contAsk" style="margin-bottom:8px"></div><button id="bCont" data-i18n="contBtn"></button>';
+  host.insertBefore(box,again&&again.parentNode?again:host.firstChild);
+  $('bCont').onclick=()=>{
+    if(!G||G.state!=='over'||G.mode!=='campaign')return;
+    G.mode='endless';G.cont=true;G.logged=false;
+    G.state='play';G.active=false;G.breakT=2.5;G.q=[];G.eb.length=0;
+    box.style.display='none';showOv(null);
+    setBanner(t('bContinue'),t('bWave')+(G.wave+1));
+  };
+})();
+function setContBox(on){const b=$('overCont');if(b)b.style.display=on?'block':'none';}
+$('bMenuBack').onclick=()=>showOv('title');
+$('bHome').onclick=()=>showOv('title');
+$('bDex').onclick=()=>{renderDex();showOv('dex');};
+$('bDexBack').onclick=()=>showOv('title');
+$('bHist').onclick=()=>{renderHist();showOv('hist');};
+$('bHistBack').onclick=()=>showOv('title');
+$('bSame').onclick=()=>{if(G)startRun(G.mode,G.seed);};
+$('bCopyP').onclick=e=>{if(G)copyText(G.seed,e.currentTarget);};
+$('bCopyO').onclick=e=>{if(G)copyText(G.seed,e.currentTarget);};
+$('seedIn').addEventListener('keydown',e=>e.stopPropagation());
+$('lDe').onclick=()=>{setLang('de');applyLang();};
+$('lEn').onclick=()=>{setLang('en');applyLang();};
+$('fPix').onclick=()=>{save.opt.font='pixel';persist();applyFont();};
+$('fNor').onclick=()=>{save.opt.font='normal';persist();applyFont();};
+$('vol').addEventListener('input',e=>{
+  save.opt.vol=+e.target.value/100;$('volv').textContent=e.target.value+'%';applyVol();persist();audioInit();sfx('coin');
+});
+// Fortschritt zurücksetzen (zweimal klicken): Münzen, Upgrades, Bestwellen, Geheimcharakter, Index und Verlauf. Optionen bleiben.
+let resetArm=false,resetTm=0;
+function disarmReset(){resetArm=false;clearTimeout(resetTm);const b=$('bReset');if(b)b.textContent=t('resetBtn');}
+$('bReset').onclick=()=>{
+  if(!resetArm){resetArm=true;$('bReset').textContent=t('resetSure');clearTimeout(resetTm);resetTm=setTimeout(disarmReset,4000);return;}
+  disarmReset();
+  save.coins=0;save.up={};save.best={};save.secret=false;save.dex={kills:{},cards:{}};save.hist=[];
+  if(typeof sel!=='undefined'&&CHARS[sel]&&CHARS[sel].secret)sel='mage';
+  persist();renderMenu();
+  $('bReset').textContent=t('resetDone');resetTm=setTimeout(disarmReset,1800);
+};
+$('bCamp').onclick=()=>startRun('campaign');
+$('bEnd').onclick=()=>startRun('endless');
+$('bSand').onclick=()=>startRun('sandbox');
+$('bResume').onclick=()=>{if(G&&G.state==='pause'){G.state='play';showOv(null);}};
+$('bQuit').onclick=()=>{if(G&&G.state==='pause'){if(G.mode==='sandbox'){G=null;renderMenu();showOv('menu');return;}G.state='play';endRun(false,true);}};
+$('bAgain').onclick=()=>{if(G)startRun(G.mode);};
+$('bMenu').onclick=()=>{G=null;renderMenu();showOv('menu');};
+document.addEventListener('click',e=>{if(e.target.closest('button'))sfx('click');});
+
+function togglePause(){
+  if(!G)return;
+  if(G.state==='play'){G.state='pause';showOv('pause');}
+  else if(G.state==='pause'){G.state='play';showOv(null);}
+}
+
+// ================= EINGABE =================
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,audioInit));
+addEventListener('keydown',e=>{
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&G)e.preventDefault();
+  if(!G){if(e.code==='Escape'){if($('menu').classList.contains('show')||$('options').classList.contains('show')||$('dex').classList.contains('show')||$('hist').classList.contains('show')||$('howto').classList.contains('show'))showOv('title');}return;}
+  if(G.state==='craft'){if(e.code==='Escape'||e.code==='KeyE')closeCraft();return;}
+  if(G.state==='sbcards'||G.state==='sbmon'){if(e.code==='Escape'||e.code==='KeyE'||e.code==='KeyM')closeSb();return;}
+  if(e.code==='KeyM'&&G.state==='play'&&G.mode==='sandbox'){openSbMon();return;}
+  if(e.code==='KeyE'&&G.state==='play'){if(nearShop()){if(G.mode==='sandbox')openSbCards();else openCraft('play');}return;}
+  if(e.code==='Escape'||e.code==='KeyP'){togglePause();return;}
+  if(G.state==='level'){const i={Digit1:0,Digit2:1,Digit3:2,Numpad1:0,Numpad2:1,Numpad3:2}[e.code];if(i!==undefined)chooseOffer(i);return;}
+  keys[e.code]=true;
+});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.l=false;mouse.r=false;if(G&&G.state==='play'){G.state='pause';showOv('pause');}});
+function setMouse(e){
+  const r=cv.getBoundingClientRect();
+  mouse.x=clamp((e.clientX-r.left)/r.width*W,0,W);mouse.y=clamp((e.clientY-r.top)/r.height*H,0,H);
+}
+cv.addEventListener('mousemove',setMouse);
+cv.addEventListener('mousedown',e=>{setMouse(e);if(!G||G.state!=='play')return;if(e.button===0)mouse.l=true;if(e.button===2)mouse.r=true;e.preventDefault();});
+addEventListener('mouseup',e=>{if(e.button===0)mouse.l=false;if(e.button===2)mouse.r=false;});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+function resize(){
+  const s=Math.min(innerWidth/W,innerHeight/H);
+  $('wrap').style.transform=`translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize',resize);resize();
+
+// ================= ANIMIERTER HINTERGRUND (Rolltreppe) =================
+const bgc=$('bgc'),bgx=bgc.getContext('2d');bgx.imageSmoothingEnabled=false;
+function pxCanvas(w,h,fn){
+  const c=mkCanvas(w,h),x=c.getContext('2d');
+  fn((a,b,cw,ch,col)=>{x.fillStyle=col;x.fillRect(a+1,b+1,cw,ch);});
+  outlineCanvas(c,[20,16,24]);return c;
+}
+let BGI=null;
+function makeBgImgs(){
+  const coin=pxCanvas(12,12,R=>{R(2,0,6,10,'#e0a800');R(0,2,10,6,'#e0a800');R(1,1,8,8,'#ffd23f');R(2,2,2,3,'#fff3a0');R(4,3,2,4,'#e0a800');R(6,6,2,2,'#e0a800');});
+  const arrow=pxCanvas(24,7,R=>{R(2,3,16,1,'#a8743a');R(2,2,16,1,'#8a5a2b');R(18,0,2,5,'#e8e8f0');R(20,1,2,3,'#e8e8f0');R(22,2,1,1,'#fff');R(0,0,3,2,'#d8503a');R(0,3,3,2,'#d8503a');R(1,1,2,3,'#b83a2a');});
+  const wand=pxCanvas(9,26,R=>{R(3,8,2,16,'#7a4a21');R(3,8,1,16,'#9a6a35');R(2,22,4,2,'#c9a227');R(1,2,6,6,'#4de1ff');R(2,1,4,8,'#4de1ff');R(2,3,2,2,'#fff');R(3,0,2,1,'#bfe8ff');R(0,4,1,2,'#bfe8ff');R(7,4,1,2,'#bfe8ff');});
+  BGI=[swordImg(['#e6eaf2','#fff']),coin,arrow,wand,bowImg()];
+}
+function drawMenuBG(ts){
+  if(!BGI)makeBgImgs();
+  const T=ts/1000;
+  const g=bgx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a1650');g.addColorStop(1,'#0b0919');
+  bgx.fillStyle=g;bgx.fillRect(0,0,W,H);
+  const SX=190,SY=150,px=T*32,py=T*19,nx=Math.floor(px/SX),ny=Math.floor(py/SY),ox=px-nx*SX,oy=py-ny*SY;
+  for(let j=-1;j<6;j++)for(let i=-1;i<8;i++){
+    const gi=i-nx,gj=j-ny,type=(((gi+2*gj)%5)+5)%5;
+    const x=i*SX+ox+((gj&1)?SX/2:0),y=j*SY+oy+Math.sin(T*1.3+gi+gj*2)*6;
+    const img=BGI[type],sc=type===1?5:type===4?3.4:type===2?3.2:4,a=T*0.7*((gi+gj)&1?-1:1)+gi*1.7+gj*2.3;
+    bgx.save();bgx.globalAlpha=0.55;bgx.translate(Math.round(x),Math.round(y));bgx.rotate(a);
+    bgx.drawImage(img,Math.round(-img.width*sc/2),Math.round(-img.height*sc/2),Math.round(img.width*sc),Math.round(img.height*sc));bgx.restore();
+  }
+}
+
+// ================= HAUPTSCHLEIFE =================
+let lastT=0,bgShown=true;
+function loop(ts){
+  const dt=Math.min(0.05,(ts-lastT)/1000||0);lastT=ts;
+  try{
+    if(G){
+      if(bgShown){bgc.style.display='none';bgShown=false;}
+      if(G.state==='play')update(dt);else if(G.state==='lvlanim')updLvlAnim(dt);
+      render();
+    }else{
+      if(!bgShown){bgc.style.display='block';bgShown=true;}
+      drawMenuBG(ts);
+    }
+  }catch(err){console.error(err);}
+  requestAnimationFrame(loop);
+}
+buildWorld();
+if(document.fonts&&document.fonts.load){document.fonts.load('400 16px "Pixelify Sans"');document.fonts.load('600 16px "Pixelify Sans"');document.fonts.load('16px "Press Start 2P"');document.fonts.load('400 16px "PxNum"','0123456789');document.fonts.load('700 16px "PxNum"','0123456789');}
+applyLang();
+showOv('title');
+requestAnimationFrame(loop);
