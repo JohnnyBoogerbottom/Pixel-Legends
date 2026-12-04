@@ -22,7 +22,7 @@ function bar(x,y,w,h,f,col,col2){
 function sq(x,y,s,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-s/2),Math.round(y-s/2),s,s);}
 
 function drawHero(){
-  const p=G.p,C=G.ch,a=aimAngle(),ca=Math.cos(a);
+  const p=G.p,C=G.ch,a=p.aim!==undefined?p.aim:aimAngle(),ca=Math.cos(a);
   if(Math.abs(ca)>0.12)p.face=ca>0?1:-1;
   const casting=p.castT>0||p.spin>0||p.breath>0||p.barrage>0;
   const fr=p.moving?((G.t*10)|0)%4:0,idle=p.moving?0:(((G.t*2.5)|0)%2);
@@ -191,7 +191,7 @@ function drawWorld(){
   for(const k of G.pk)if(k.x>cx-20&&k.x<cx+W+20&&k.y>cyy-20&&k.y<cyy+H+20)drawPickup(k);
   const list=[];
   for(const e of G.en)if(e.x>cx-160&&e.x<cx+W+160&&e.y>cyy-200&&e.y<cyy+H+200)list.push({y:e.y,e});
-  list.push({y:G.p.y,hero:true});
+  list.push({y:G.p.y,hero:true});if(G.p2&&!G.p2.down)list.push({y:G.p2.y,hero:true,two:true});
   for(const tr of TREES)if(tr.ox>cx-100&&tr.ox<cx+W&&tr.oy>cyy-110&&tr.oy<cyy+H)list.push({y:tr.b,tree:tr});
   for(const b of G.pr)list.push({y:b.y+28,pr:b});
   for(const b of G.eb)list.push({y:b.y+28,eb:b});
@@ -199,8 +199,8 @@ function drawWorld(){
   list.sort((a,b)=>a.y-b.y);
   const p=G.p;
   ctx.fillStyle='rgba(0,0,0,0.32)';ctx.fillRect(Math.round(p.x-16),Math.round(p.y+14),32,6);
-  for(const o of list){if(o.hero){if(p.hp>0)drawHero();}else if(o.shop)drawShopKeeper();else if(o.tree)drawTree(o.tree);else if(o.pr)drawProj(o.pr);else if(o.eb)drawEBul(o.eb);else drawEnemy(o.e);}
-  drawDying(cx,cyy);
+  for(const o of list){if(o.hero){if(o.two){asP2(drawHero);txt('P2',G.p2.x,G.p2.y-52,12,'#7dd3ff','center');}else if(p.hp>0&&!p.down)drawHero();}else if(o.shop)drawShopKeeper();else if(o.tree)drawTree(o.tree);else if(o.pr)drawProj(o.pr);else if(o.eb)drawEBul(o.eb);else drawEnemy(o.e);}
+  drawDying(cx,cyy);if(G.p2)drawP2Extras();
   // Spin & Klingen
   if(p.spin>0){
     for(let i=0;i<4;i++){const a=p.spinA+i*Math.PI/2;ctx.save();ctx.translate(Math.round(p.x+Math.cos(a)*110),Math.round(p.y-6+Math.sin(a)*110));ctx.rotate(a+Math.PI/2+Math.PI);ctx.drawImage(swordImg(G.ch.swordCol||['#e6eaf2','#fff']),-9,-22,18,44);ctx.restore();}
@@ -345,7 +345,7 @@ function drawLevelAnim(){
 function render(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   if(!G){return;}
-  drawWorld();drawHUD();
+  drawWorld();drawHUD();if(G.mp)drawMpHud();
   if(G.state==='lvlanim')drawLevelAnim();
   if(G.state==='play')drawReticle();
 }

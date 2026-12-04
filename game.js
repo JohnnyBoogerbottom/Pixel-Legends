@@ -17,6 +17,18 @@ const xpFor=l=>Math.floor(14+9*l+1.6*l*l);
 const aimWorld=()=>({x:G.cam.x+mouse.x,y:G.cam.y+mouse.y});
 const aimAngle=()=>{const a=aimWorld();return Math.atan2(a.y-G.p.y,a.x-G.p.x);};
 
+// ---- KOOP (mpgame.js / mp.js): G.p1 = Gastgeber, G.p2 = Gast. asP2(fn) fuehrt fn aus, als waere der zweite Spieler "G.p" ----
+function asP2(fn){
+  if(!G||!G.p2)return fn();
+  const op=G.p,oc=G.ch,id=G.ch2.id,up2=G.mp&&G.mp.up2,had=Object.prototype.hasOwnProperty.call(save.up,id),ou=save.up[id];
+  G.p=G.p2;G.ch=G.ch2;if(up2)save.up[id]=up2;
+  try{return fn();}finally{G.p=op;G.ch=oc;if(up2){if(had)save.up[id]=ou;else delete save.up[id];}}
+}
+const asOwn=(b,fn)=>(b.own===2&&G.p2)?asP2(fn):fn();
+function nearP(e){const p=G.p,q=G.p2;if(!q||q.down)return p;if(p.down)return q;return Math.hypot(q.x-e.x,q.y-e.y)<Math.hypot(p.x-e.x,p.y-e.y)?q:p;}
+function hitP(tp,d,src){if(G.p2&&tp===G.p2)asP2(()=>damagePlayer(d,src));else damagePlayer(d,src);}
+function spawnBase(){const q=G.p2;if(!q||q.down)return G.p;if(G.p.down||Math.random()<0.5)return q;return G.p;}
+
 function startRun(mode,seedOv,opts){
   const C=CHARS[sel];
   if(C.secret&&!save.secret)return;
@@ -158,10 +170,11 @@ function waveDone(){
   G.active=false;for(const k of G.pk)if(k.type==='xp')k.vac=true;
   if(G.mode==='campaign'&&G.wave>=campLen()){endRun(true);return;}
   if(G.p.s.regen>0&&G.p.hp>0){const h0=G.p.hp;heal(G.p.s.regen);const gh=Math.round(G.p.hp-h0);if(gh>0)floaty(G.p.x,G.p.y-30,'+'+gh,'#6bff8a');}
+  if(G.p2)mpWaveEnd();
   G.breakT=2.5;setBanner(t('bDone',G.wave),'');
 }
 function spawnPos(rad,fly){
-  const p=G.p;let x=0,y=0;
+  const p=spawnBase();let x=0,y=0;
   for(let i=0;i<14;i++){
     const a=Math.random()*6.283,d=rnd(640,840);
     x=clamp(p.x+Math.cos(a)*d,110,WW-110);y=clamp(p.y+Math.sin(a)*d,110,WH-110);
@@ -228,7 +241,7 @@ function killEnemy(e){
 }
 function ebul(x,y,a,spd,dmg,hm){G.eb.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,dmg,r:7,life:hm?6:7,hm:hm||0});}
 function damagePlayer(d,src){
-  const p=G.p,s=p.s;if(p.inv>0||(G.sb&&G.sb.god))return;
+  const p=G.p,s=p.s;if(p.down||p.inv>0||(G.sb&&G.sb.god))return;
   if(Math.random()<s.dodge){floaty(p.x,p.y-30,t('dodged'),'#8cf');p.inv=0.2;return;}
   d*=1-s.armor;p.inv=0.35;p.shT=0;sfx('hurt');
   if(p.sh>0){const ab=Math.min(p.sh,d);p.sh-=ab;d-=ab;}
@@ -245,10 +258,10 @@ function damagePlayer(d,src){
       G.fx.push({t:'ring',x:p.x,y:p.y,r:300,life:0.8,max:0.8,c:'255,140,40'});
       for(const e of G.en){const dx=e.x-p.x,dy=e.y-p.y,dd=Math.hypot(dx,dy)||1;if(dd<300&&!e.boss){e.x+=dx/dd*150;e.y+=dy/dd*150;}}
       G.eb.length=0;setBanner(t('phoenix'),t('revived'));
-    }else if(G.mode==='sandbox'){p.hp=p.maxhp;p.inv=2.5;G.eb.length=0;setBanner(t('sbRevive'),'');}else endRun(false);
+    }else if(G.mode==='sandbox'){p.hp=p.maxhp;p.inv=2.5;G.eb.length=0;setBanner(t('sbRevive'),'');}else if(G.p2)mpDown();else endRun(false);
   }
 }
 function pshot(ang,dmg,speed,life,kind,pierce,burn,aoe){
   const p=G.p;
-  G.pr.push({x:p.x+Math.cos(ang)*16,y:p.y+Math.sin(ang)*16,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,a:ang,dmg,life,kind,pierce,burn,aoe,hit:new Set(),r:kind==='arrow'?6:kind==='wave'?13:kind==='bullet'?5:kind==='cannon'?11:kind==='boomerang'?14:kind==='dagger'?7:8});
+  G.pr.push({x:p.x+Math.cos(ang)*16,y:p.y+Math.sin(ang)*16,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,a:ang,dmg,life,kind,pierce,burn,aoe,own:(G.p2&&G.p===G.p2)?2:1,hit:new Set(),r:kind==='arrow'?6:kind==='wave'?13:kind==='bullet'?5:kind==='cannon'?11:kind==='boomerang'?14:kind==='dagger'?7:8});
 }

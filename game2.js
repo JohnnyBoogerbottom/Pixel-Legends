@@ -13,9 +13,9 @@ function canHit(p,e){
 function playerAttack(dt){
   const p=G.p,s=p.s,C=G.ch;
   // Mehrfachschüsse laufen hintereinander ab (Warteschlange), nicht als Fächer nebeneinander
-  const Q=G.shotQ||(G.shotQ=[]);
+  const Q=(G.p2&&p===G.p2)?(p.shotQ||(p.shotQ=[])):(G.shotQ||(G.shotQ=[]));
   for(let i=0;i<Q.length;i++){const q=Q[i];q.t-=dt;if(q.t<=0){Q.splice(i,1);i--;fireQ(q);}}
-  p.atkT-=dt;if(!mouse.l||p.atkT>0)return;
+  p.atkT-=dt;if(!mouse.l||p.atkT>0||p.down)return;
   const rng=C.range*(1+s.range),ang=aimAngle(),base=C.dmg*s.dmgMul;
   p.atkT=C.interval/s.asMul;p.castT=0.18;sfx(C.atk);
   if(C.atk==='swing'){
@@ -30,10 +30,10 @@ function playerAttack(dt){
       const dd=hurt(e,base);applyOnHit(e,dd||base,burn,0,false);
     }
     const n=fracInt(s.multi);
-    for(let i=0;i<n;i++){const q={t:i*SHOT_GAP,a:ang,dmg:base*0.6,spd:C.pspd,life:0.7,wave:true};if(i===0)fireQ(q);else G.shotQ.push(q);}
+    for(let i=0;i<n;i++){const q={t:i*SHOT_GAP,a:ang,dmg:base*0.6,spd:C.pspd,life:0.7,wave:true};if(i===0)fireQ(q);else Q.push(q);}
   }else{
     const n=1+fracInt(s.multi),spd=C.pspd*(1+s.range*0.5),life=rng/spd*1.15;
-    for(let i=0;i<n;i++){const q={t:i*SHOT_GAP,a:ang,dmg:base,spd,life,kind:C.atk,aoe:C.aoe,first:i===0};if(i===0)fireQ(q);else G.shotQ.push(q);}
+    for(let i=0;i<n;i++){const q={t:i*SHOT_GAP,a:ang,dmg:base,spd,life,kind:C.atk,aoe:C.aoe,first:i===0};if(i===0)fireQ(q);else Q.push(q);}
   }
 }
 const SHOT_GAP=0.09; // Sekunden zwischen den Schüssen einer Salve
@@ -113,11 +113,11 @@ function updateUlt(dt){
         const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);
         if(d-e.r<330&&(d<e.r+30||angDiff(Math.atan2(dy,dx),a)<0.45)&&losClear(p.x,p.y,e.x,e.y)){const dd=hurt(e,base*0.8);e.burnT=3;e.burnD=Math.max(e.burnD,base*0.3);}}}
   }
-  for(const m of G.sched){
+  for(const m of (G.p2&&G.p===G.p2?[]:G.sched)){
     m.t-=dt;
     if(m.t<=0){
       m.done=true;sfx('boom');
-      for(const e of G.en){if(e.dead)continue;if(Math.hypot(e.x-m.x,e.y-m.y)<m.r+e.r)hurt(e,m.dmg);}
+      asOwn(m,()=>{for(const e of G.en){if(e.dead)continue;if(Math.hypot(e.x-m.x,e.y-m.y)<m.r+e.r)hurt(e,m.dmg);}});
       G.fx.push({t:'ring',x:m.x,y:m.y,r:m.r,life:0.35,max:0.35,c:'255,120,40'});spark(m.x,m.y,'#ff8a1c',10);G.shake=Math.max(G.shake,6);
     }
   }
@@ -135,22 +135,24 @@ function stepEnemy(e,dx,dy,spd,dt){
   e.x=clamp(e.x,70,WW-70);e.y=clamp(e.y,70,WH-70);
 }
 function update(dt){
+  if(G.mp&&G.mp.role==='client'){mpClientUpdate(dt);return;}
   const p=G.p,s=p.s,C=G.ch;
   G.t+=dt;
   let mx=0,my=0;
   if(keys.KeyA||keys.ArrowLeft)mx--;if(keys.KeyD||keys.ArrowRight)mx++;
   if(keys.KeyW||keys.ArrowUp)my--;if(keys.KeyS||keys.ArrowDown)my++;
+  if(p.down||G.mpMenu){mx=0;my=0;}
   p.moving=!!(mx||my);
   if(p.moving){const l=Math.hypot(mx,my),sp=C.speed*s.mvMul*(s.water>0&&pondAt(p.x,p.y,0)?1+s.waterSpd:1);p.x+=mx/l*sp*dt;p.y+=my/l*sp*dt;}
   resolveCircle(p,PR);p.x=clamp(p.x,70,WW-70);p.y=clamp(p.y,70,WH-70);
-  const tx=clamp(p.x-W/2,0,WW-W),ty=clamp(p.y-H/2,0,WH-H),k=Math.min(1,dt*7);
+  const fp=(p.down&&G.p2&&!G.p2.down)?G.p2:p,tx=clamp(fp.x-W/2,0,WW-W),ty=clamp(fp.y-H/2,0,WH-H),k=Math.min(1,dt*7);
   G.cam.x+=(tx-G.cam.x)*k;G.cam.y+=(ty-G.cam.y)*k;
   p.inv-=dt;p.orb+=dt*2.4;p.castT-=dt;p.ultCd-=dt;
   if(p.swing){p.swing.t+=dt;if(p.swing.t>=p.swing.max)p.swing=null;}
   // Regeneration heilt nicht mehr pro Sekunde, sondern einmal am Wellenende (siehe waveDone in game.js)
   if(s.shield>0&&p.sh<s.shield){p.shT+=dt;if(p.shT>=8){p.sh=s.shield;p.shT=0;}}
   playerAttack(dt);
-  if((mouse.r||keys.Space)&&p.ultCd<=0)castUlt();
+  if((mouse.r||keys.Space)&&p.ultCd<=0&&!p.down&&!G.mpMenu)castUlt();
   updateUlt(dt);
   if(s.orbit>0){
     const n=Math.ceil(s.orbit-1e-6),f=s.orbit/n;
@@ -159,6 +161,7 @@ function update(dt){
       for(const e of G.en){if(e.dead||e.orbCd>0)continue;if(Math.hypot(e.x-bx,e.y-by)<e.r+12){e.orbCd=0.4;hurt(e,C.dmg*s.dmgMul*0.6*f,{reduced:true});}}
     }
   }
+  if(G.p2)mpP2Tick(dt);
   // Wellen
   if(G.mode==='sandbox'){/* Sandbox: keine Wellen */}
   else if(!G.active){G.breakT-=dt;if(G.breakT<=0)startWave(G.wave+1);}
@@ -177,7 +180,7 @@ function update(dt){
     e.flash-=dt;e.cd-=dt;e.orbCd-=dt;
     if(e.burnT>0){e.burnT-=dt;hurt(e,e.burnD*dt,{silent:true,nocrit:true});if(e.dead)continue;}
     const sf=e.slowT>0?0.55:1;if(e.slowT>0)e.slowT-=dt;
-    const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
+    const tp=nearP(e),dx=tp.x-e.x,dy=tp.y-e.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
     if(Math.abs(dx)>4)e.face=dx>0?1:-1;
     if(e.boss)bossAI(e,dt,dx,dy,d);
     else if(e.k==='m')stepEnemy(e,ux,uy,e.spd*sf,dt);
@@ -195,7 +198,7 @@ function update(dt){
       else if(e.st===1){e.stT-=dt;if(e.stT<=0){e.st=2;e.stT=0.55;e.dx=ux;e.dy=uy;}}
       else{e.x+=e.dx*e.spd*3.6*dt;e.y+=e.dy*e.spd*3.6*dt;resolveCircle(e,e.r*0.7);e.stT-=dt;if(e.stT<=0){e.st=0;e.ct=rnd(2,4);}}
     }
-    if(d<e.r+PR&&e.cd<=0){damagePlayer(e.dmg*(e.k==='r'?0.5:1),e);e.cd=e.boss?0.7:0.9;}
+    if(d<e.r+PR&&e.cd<=0){hitP(tp,e.dmg*(e.k==='r'?0.5:1),e);e.cd=e.boss?0.7:0.9;}
   }
   for(let i=0;i<en.length;i++){
     const a=en[i];if(a.dead||a.boss)continue;
@@ -208,23 +211,24 @@ function update(dt){
   // Geschosse
   for(const b of G.eb){
     if(b.hm){
-      const sp=Math.hypot(b.vx,b.vy),cur=Math.atan2(b.vy,b.vx),want=Math.atan2(p.y-b.y,p.x-b.x);
+      const sp=Math.hypot(b.vx,b.vy),cur=Math.atan2(b.vy,b.vx),tq=nearP(b),want=Math.atan2(tq.y-b.y,tq.x-b.x);
       const df=((want-cur+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI,st=b.hm*dt,na=cur+clamp(df,-st,st);
       b.vx=Math.cos(na)*sp;b.vy=Math.sin(na)*sp;
     }
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-    if(Math.hypot(b.x-p.x,b.y-p.y)<b.r+PR-2){damagePlayer(b.dmg,null);b.life=0;}
+    if(!p.down&&Math.hypot(b.x-p.x,b.y-p.y)<b.r+PR-2){damagePlayer(b.dmg,null);b.life=0;}
+    else if(G.p2&&!G.p2.down&&Math.hypot(b.x-G.p2.x,b.y-G.p2.y)<b.r+PR-2){asP2(()=>damagePlayer(b.dmg,null));b.life=0;}
     else if(hitSolid(b.x,b.y,b.r*0.6)||b.x<0||b.x>WW||b.y<0||b.y>WH)b.life=0;
   }
   G.eb=G.eb.filter(b=>b.life>0);
   for(const b of G.pr){
-    if(b.kind==='boomerang'){updBoomerang(b,dt);continue;}
+    if(b.kind==='boomerang'){asOwn(b,()=>updBoomerang(b,dt));continue;}
     const ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
     if(hitSolid(b.x,b.y,3)||!losClear(ox,oy,b.x,b.y)){b.life=0;spark(b.x,b.y,'#d8d8e0',3);continue;}
     for(const e of en){
       if(e.dead||b.hit.has(e.id))continue;
       if(Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r){
-        b.hit.add(e.id);const d=hurt(e,b.dmg);applyOnHit(e,d||b.dmg,b.burn,b.aoe,false);spark(b.x,b.y,'#ffffff',3);
+        b.hit.add(e.id);asOwn(b,()=>{const d=hurt(e,b.dmg);applyOnHit(e,d||b.dmg,b.burn,b.aoe,false);});spark(b.x,b.y,'#ffffff',3);
         if(b.pierce<=0){b.life=0;break;}b.pierce--;
       }
     }
@@ -233,11 +237,12 @@ function update(dt){
   G.en=en.filter(e=>!e.dead);
   // Aufsammeln
   const mag=95*s.magnet;
-  for(const k of G.pk){
+  for(const k of (p.down?[]:G.pk)){
     const dx=p.x-k.x,dy=p.y-k.y,d=Math.hypot(dx,dy);
     if(d<mag||(k.vac&&k.type==='xp')){const sp=k.vac?Math.max(520,320+(mag-d)*3):320+(mag-d)*3;k.x+=dx/(d||1)*sp*dt;k.y+=dy/(d||1)*sp*dt;}
     if(d<PR+8)collect(k);
   }
+  if(G.p2&&!G.p2.down)mpP2Pickup(dt);
   G.pk=G.pk.filter(k=>!k.got);
   while(G.pk.length>250)collect(G.pk.shift());
   for(const f of G.fx){f.life-=dt;if(f.t==='txt')f.y-=28*dt;if(f.t==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;if(f.w&&hitSolid(f.x,f.y,2))f.life=0;}}
@@ -245,10 +250,11 @@ function update(dt){
   if(G.banner){G.banner.life-=dt;if(G.banner.life<=0)G.banner=null;}
   G.shake=Math.max(0,G.shake-dt*30);
   G.saveT+=dt;if(G.saveT>5){G.saveT=0;persist();}
+  if(G.mpLose){G.mpLose=false;endRun(false);return;}
   fxTick();
   if(G.state==='play')checkLevel();
 }
-function collect(k){if(k.got)return;k.got=true;if(k.type==='coin'){if(G.mode!=='sandbox')save.coins+=k.v;G.runCoins+=k.v;sfx('coin');}else if(k.type==='heart'){heal(k.v);floaty(G.p.x,G.p.y-30,'+'+k.v,'#ff6b8a');sfx('coin');}else{addXp(k.v);sfx('xp');}}
+function collect(k){if(k.got)return;k.got=true;if(k.type==='coin'){if(G.mode!=='sandbox'){if(G.p2&&G.p===G.p2)mpCoin(k.v);else save.coins+=k.v;}G.runCoins+=k.v;sfx('coin');}else if(k.type==='heart'){heal(k.v);floaty(G.p.x,G.p.y-30,'+'+k.v,'#ff6b8a');sfx('coin');}else{addXp(k.v);sfx('xp');}}
 function bossAI(e,dt,dx,dy,d){
   const sp=e.spd*(e.slowT>0?0.6:1);
   if(e.st===1){e.stT-=dt;if(e.stT<=0){e.st=2;e.stT=0.75;e.dx=dx/d;e.dy=dy/d;}}

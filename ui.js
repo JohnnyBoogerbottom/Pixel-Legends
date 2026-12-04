@@ -336,13 +336,13 @@ addEventListener('keydown',e=>{
   if(G.state==='craft'){if(e.code==='Escape'||e.code==='KeyE')closeCraft();return;}
   if(G.state==='sbcards'||G.state==='sbmon'){if(e.code==='Escape'||e.code==='KeyE'||e.code==='KeyM')closeSb();return;}
   if(e.code==='KeyM'&&G.state==='play'&&G.mode==='sandbox'){openSbMon();return;}
-  if(e.code==='KeyE'&&G.state==='play'){if(nearShop()){if(G.mode==='sandbox')openSbCards();else openCraft('play');}return;}
+  if(e.code==='KeyE'&&G.state==='play'){if(G.mp&&G.mp.role==='client')return;if(nearShop()){if(G.mode==='sandbox')openSbCards();else openCraft('play');}return;}
   if(e.code==='Escape'||e.code==='KeyP'){togglePause();return;}
   if(G.state==='level'){const i={Digit1:0,Digit2:1,Digit3:2,Numpad1:0,Numpad2:1,Numpad3:2}[e.code];if(i!==undefined)chooseOffer(i);return;}
   keys[e.code]=true;
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.l=false;mouse.r=false;if(G&&G.state==='play'){G.state='pause';showOv('pause');}});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.l=false;mouse.r=false;if(G&&G.state==='play'&&!G.mp){G.state='pause';showOv('pause');}});
 function setMouse(e){
   const r=cv.getBoundingClientRect();
   mouse.x=clamp((e.clientX-r.left)/r.width*W,0,W);mouse.y=clamp((e.clientY-r.top)/r.height*H,0,H);

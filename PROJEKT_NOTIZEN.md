@@ -14,7 +14,7 @@ Sprache im Chat: Deutsch. Spiel selbst: Deutsch + Englisch (lang.js).
 - Wenn der Nutzer sagt "ich habe nur eine Frage / setze es nicht um": nur antworten, nichts ändern.
 
 ## Script-Reihenfolge (PixelLegends.html)
-data, lang, audio, sprites, enemies2, themes, objart, map, game, game2, render, ui, craft, sandbox, dex, hist, effects, howto
+data, lang, audio, sprites, enemies2, themes, objart, map, game, game2, render, ui, craft, sandbox, dex, hist, effects, howto, extra, mpgame, mp
 
 ## Dateien
 - PixelLegends.html: alle Overlays (title, options, menu, dex, hist, howto, levelup, craft, pause, over), CSS, Script-Tags.
@@ -59,6 +59,14 @@ data, lang, audio, sprites, enemies2, themes, objart, map, game, game2, render, 
 - Schrift: Pixelify Sans jetzt Gewicht 400 (pixelgenau statt 600), kein synthetisches Fett, font-smooth aus, Press Start 2P in Vielfachen von 8 (h1 64, h2 24, Buttons 16). Canvas-Text (txt in render.js): ohne 'bold' (nur noch in Normalschrift), ganzzahlige Grösse und Position, fontKerning none. Bekannt: Canvas wird per CSS-Transform skaliert, daher bleibt Canvas-Text bei krummen Fenstergrössen leicht unscharf.
 - Optionen: Sprache, Lautstärke, Schriftart (Pixel/Normal), Fortschritt zurücksetzen (2 Klicks).
 - Hauptmenü: SPIELEN, HOW TO PLAY, OPTIONEN, INDEX, VERLAUF (untereinander).
+
+## MULTIPLAYER / KOOP (2 Spieler, UNGETESTET)
+- Dateien: mpgame.js (Spiellogik, Schnappschüsse, Gast-Update, Koop-HUD) und mp.js (WebRTC, Codes, Lobby, Menü-Knopf bCoop, Hooks). Beide nach extra.js geladen.
+- Haken in bestehenden Dateien: game.js (Helfer asP2/asOwn/nearP/hitP/spawnBase, own-Tag in pshot, mpDown in damagePlayer, mpWaveEnd in waveDone), game2.js (Client-Zeile am Anfang von update, p2-Schleifen, nearP-Ziele), render.js (zweiter Held, p.aim, drawP2Extras, drawMpHud), ui.js (Blur pausiert nicht im Koop, KeyE nicht beim Gast).
+- Prinzip: Gastgeber (Host) simuliert alles. G.p = G.p1 = Gastgeber, G.p2 = Gast, G.ch2 = Held des Gastes. asP2(fn) führt fn aus, als wäre der Gast G.p (tauscht auch save.up[id] gegen G.mp.up2). Der Gast schickt nur Eingaben (t:'in', ~30/s) und zeichnet die Schnappschüsse (t:'s', 20/s). Auf dem Gast-PC ist G.p = Gast selbst, G.p2 = Gastgeber (nur Anzeige).
+- Verbindung: WebRTC DataChannel, Einladungs-/Antwortcode von Hand austauschen (Base64, deflate-raw), STUN stun.l.google.com. Kein Server.
+- Regeln: Karten, XP, Level-Ups und Händler gehören dem Gastgeber (Gast sieht "Gastgeber wählt eine Karte"). Münzen des Gastes gehen als t:'coin' in SEINEN Spielstand. Am Boden (down) = am Wellenende mit 50% Leben wiederbelebt, beide am Boden = verloren. Esc pausiert im Koop NICHT (G.mpMenu = Menü offen, Spiel läuft). Verbindung weg: Gastgeber spielt allein weiter, Gast sieht Ende-Bildschirm.
+- Bekannte Lücken: keine Gegner-Skalierung für 2 Spieler, Partner nicht auf der Minimap, Schaden des Gastes zählt nicht in G.dmgDone-Anzeige des Gastes, nur Kampagne (50) und Infinity, kein Sandbox/Bossrush/Run-Speichern im Koop. Hinter strengen NATs kann ein TURN-Server nötig sein.
 
 ## Bekannte Punkte / offen
 - Alles aus den letzten Änderungen ist ungetestet (Herz-Drop, Todesanimationen, Tausch mit Risiko, Schriftart, Wand-Blockade, Infinity-Bosse alle 5 Wellen, weniger Münzen).
