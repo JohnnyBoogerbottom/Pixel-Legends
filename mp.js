@@ -183,7 +183,7 @@ async function mpCopy(id,btn){
 function mpBuild(){
   const par=$('title').parentNode;
   const st=document.createElement('style');
-  st.textContent='#mpov{z-index:60}#mpov .mpbox{max-width:760px;width:92%}#mpov h2{margin:0 0 14px;font-size:22px}#mpov textarea{width:100%;height:84px;box-sizing:border-box;background:#14102a;color:#cfe8ff;border:3px solid #0d0b14;font:11px monospace;margin:6px 0;resize:none}#mpov .mpl{margin-top:12px;text-align:left;font-size:14px}#mpov button{margin:4px}#mpSt{min-height:24px;margin:12px 0;font-size:15px}#mpNote{font-size:12px;opacity:.75;margin:8px 0}';
+  st.textContent='#mpov{z-index:60;background:rgba(10,8,18,.97)!important}#mpov .mpbox{max-width:760px;width:92%}#mpov h2{margin:0 0 14px;font-size:22px}#mpov textarea{width:100%;height:84px;box-sizing:border-box;background:#14102a;color:#cfe8ff;border:3px solid #0d0b14;font:11px monospace;margin:6px 0;resize:none}#mpov .mpl{margin-top:12px;text-align:left;font-size:14px}#mpov button{margin:4px}#mpSt{min-height:24px;margin:12px 0;font-size:15px}#mpNote{font-size:12px;opacity:.75;margin:8px 0}';
   document.head.appendChild(st);
   mpEl=document.createElement('div');mpEl.id='mpov';mpEl.className='ov bgv';
   mpEl.innerHTML='<div class="mpbox"><h2 id="mpT"></h2>'
@@ -253,10 +253,21 @@ function mpOpenLobby(){
   const bc=$('bCamp');
   if(bc){
     const b=bc.cloneNode(false);b.id='bCoop';b.removeAttribute('data-i18n');b.onclick=mpOpenLobby;
-    const xr=$('extraRow'),src=xr||bc.parentNode,after=$('extraHint')||src;
-    const row=src.cloneNode(false);
-    row.id='coopRow';row.appendChild(b);
-    after.parentNode.insertBefore(row,after.nextSibling);
+    // Der Knopf kommt ins Modus-Raster des Menues (extra.js blendet die alte Knopfreihe aus - dort war er unsichtbar)
+    const grid=$('modeGrid');
+    const cs=document.createElement('style');
+    cs.textContent='#bCoop{background:#1fa89a;border-color:#08241f;box-shadow:-3px -3px 0 inset #136b62,3px 3px 0 inset #6fe0d2}#bCoop:hover:not(:disabled){background:#2cc4b4}';
+    document.head.appendChild(cs);
+    if(grid){
+      grid.appendChild(b);
+      grid.style.gridTemplateColumns='repeat(4,1fr)';
+    }else{
+      const xr=$('extraRow'),src=xr||bc.parentNode,after=$('extraHint')||src;
+      const row=src.cloneNode(false);
+      row.style.display='';
+      row.id='coopRow';row.appendChild(b);
+      after.parentNode.insertBefore(row,after.nextSibling);
+    }
   }
   // showOv: Lobby schliessen, Pause-Menue im Koop laeuft das Spiel weiter
   const _so=showOv;
