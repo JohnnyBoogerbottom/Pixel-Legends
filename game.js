@@ -17,17 +17,27 @@ const xpFor=l=>Math.floor(14+9*l+1.6*l*l);
 const aimWorld=()=>({x:G.cam.x+mouse.x,y:G.cam.y+mouse.y});
 const aimAngle=()=>{const a=aimWorld();return Math.atan2(a.y-G.p.y,a.x-G.p.x);};
 
-// ---- KOOP (mpgame.js / mp.js): G.p1 = Gastgeber, G.p2 = Gast. asP2(fn) fuehrt fn aus, als waere der zweite Spieler "G.p" ----
-function asP2(fn){
-  if(!G||!G.p2)return fn();
-  const op=G.p,oc=G.ch,id=G.ch2.id,up2=G.mp&&G.mp.up2,had=Object.prototype.hasOwnProperty.call(save.up,id),ou=save.up[id];
-  G.p=G.p2;G.ch=G.ch2;if(up2)save.up[id]=up2;
-  try{return fn();}finally{G.p=op;G.ch=oc;if(up2){if(had)save.up[id]=ou;else delete save.up[id];}}
+// ---- KOOP (mpgame.js / mpclient.js / mp.js), 2-6 Spieler: G.pl = Liste aller Spieler (Index 0 = Gastgeber). Jeder Spieler hat p.ch (Held), p.idx, bei Gaesten p.up (Upgrade-Stufen).
+// asP(p,fn) fuehrt fn aus, als waere p der Spieler "G.p" (tauscht G.p, G.ch und save.up[Held]).
+function asP(tp,fn){
+  if(!G||!tp||tp===G.p)return fn();
+  const op=G.p,oc=G.ch,id=tp.ch.id,up=tp.up,had=Object.prototype.hasOwnProperty.call(save.up,id),ou=save.up[id];
+  G.p=tp;G.ch=tp.ch;if(up)save.up[id]=up;
+  try{return fn();}finally{G.p=op;G.ch=oc;if(up){if(had)save.up[id]=ou;else delete save.up[id];}}
 }
-const asOwn=(b,fn)=>(b.own===2&&G.p2)?asP2(fn):fn();
-function nearP(e){const p=G.p,q=G.p2;if(!q||q.down)return p;if(p.down)return q;return Math.hypot(q.x-e.x,q.y-e.y)<Math.hypot(p.x-e.x,p.y-e.y)?q:p;}
-function hitP(tp,d,src){if(G.p2&&tp===G.p2)asP2(()=>damagePlayer(d,src));else damagePlayer(d,src);}
-function spawnBase(){const q=G.p2;if(!q||q.down)return G.p;if(G.p.down||Math.random()<0.5)return q;return G.p;}
+const asOwn=(b,fn)=>(b.own>0&&G.pl&&G.pl[b.own])?asP(G.pl[b.own],fn):fn();
+function nearP(e){
+  if(!G.pl)return G.p;
+  let best=null,bd=1e18;
+  for(const q of G.pl){if(q.down||q.gone)continue;const d=(q.x-e.x)*(q.x-e.x)+(q.y-e.y)*(q.y-e.y);if(d<bd){bd=d;best=q;}}
+  return best||G.pl[0];
+}
+function hitP(tp,d,src){asP(tp,()=>damagePlayer(d,src));}
+function spawnBase(){
+  if(!G.pl)return G.p;
+  const al=G.pl.filter(q=>!q.down&&!q.gone);
+  return al.length?al[Math.floor(Math.random()*al.length)]:G.pl[0];
+}
 
 function startRun(mode,seedOv,opts){
   const C=CHARS[sel];
@@ -170,7 +180,7 @@ function waveDone(){
   G.active=false;for(const k of G.pk)if(k.type==='xp')k.vac=true;
   if(G.mode==='campaign'&&G.wave>=campLen()){endRun(true);return;}
   if(G.p.s.regen>0&&G.p.hp>0){const h0=G.p.hp;heal(G.p.s.regen);const gh=Math.round(G.p.hp-h0);if(gh>0)floaty(G.p.x,G.p.y-30,'+'+gh,'#6bff8a');}
-  if(G.p2)mpWaveEnd();
+  if(G.pl&&G.mp&&G.mp.role==='host')mpWaveEnd();
   G.breakT=2.5;setBanner(t('bDone',G.wave),'');
 }
 function spawnPos(rad,fly){
@@ -258,10 +268,10 @@ function damagePlayer(d,src){
       G.fx.push({t:'ring',x:p.x,y:p.y,r:300,life:0.8,max:0.8,c:'255,140,40'});
       for(const e of G.en){const dx=e.x-p.x,dy=e.y-p.y,dd=Math.hypot(dx,dy)||1;if(dd<300&&!e.boss){e.x+=dx/dd*150;e.y+=dy/dd*150;}}
       G.eb.length=0;setBanner(t('phoenix'),t('revived'));
-    }else if(G.mode==='sandbox'){p.hp=p.maxhp;p.inv=2.5;G.eb.length=0;setBanner(t('sbRevive'),'');}else if(G.p2)mpDown();else endRun(false);
+    }else if(G.mode==='sandbox'){p.hp=p.maxhp;p.inv=2.5;G.eb.length=0;setBanner(t('sbRevive'),'');}else if(G.pl&&G.mp&&G.mp.role==='host')mpDown();else endRun(false);
   }
 }
 function pshot(ang,dmg,speed,life,kind,pierce,burn,aoe){
   const p=G.p;
-  G.pr.push({x:p.x+Math.cos(ang)*16,y:p.y+Math.sin(ang)*16,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,a:ang,dmg,life,kind,pierce,burn,aoe,own:(G.p2&&G.p===G.p2)?2:1,hit:new Set(),r:kind==='arrow'?6:kind==='wave'?13:kind==='bullet'?5:kind==='cannon'?11:kind==='boomerang'?14:kind==='dagger'?7:8});
+  G.pr.push({x:p.x+Math.cos(ang)*16,y:p.y+Math.sin(ang)*16,vx:Math.cos(ang)*speed,vy:Math.sin(ang)*speed,a:ang,dmg,life,kind,pierce,burn,aoe,own:p.idx||0,hit:new Set(),r:kind==='arrow'?6:kind==='wave'?13:kind==='bullet'?5:kind==='cannon'?11:kind==='boomerang'?14:kind==='dagger'?7:8});
 }

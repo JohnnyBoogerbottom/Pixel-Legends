@@ -1,31 +1,34 @@
 'use strict';
-// ================= KOOP (2 Spieler) - Verbindung, Lobby, Nachrichten =================
+// ================= KOOP (2-6 Spieler) - Verbindung, Lobby, Nachrichten =================
 // Peer-to-peer ueber WebRTC (DataChannel). Kein Server noetig: Einladungs- und Antwortcode werden von Hand
 // (Chat, Mail ...) ausgetauscht. Nur ein STUN-Server (Google) hilft beim Finden der Adresse.
-// Spiellogik / Schnappschuesse: mpgame.js
-const MP={pc:null,dc:null,open:false,role:null,inp:null,hello:null,gch:'mage',lost:false,view:'main'};
+// Stern-Topologie: der Gastgeber hat bis zu 5 Verbindungen (MP.peers, je eine pro Freund, je ein eigener Code), ein Gast hat genau eine (MP.link).
+// Spiellogik: mpgame.js (Gastgeber) und mpclient.js (Gast)
+const MP={role:null,peers:[],link:null,gch:'mage',view:'main',slots:[],MAXG:5};
 
 const MPS={
- de:{bCoop:'MULTIPLAYER (2 SPIELER)',title:'MULTIPLAYER - 2 Spieler Koop',host:'Spiel hosten',join:'Spiel beitreten',back:'Zurueck',
-  h1:'1) Diesen Einladungscode kopieren und dem Freund schicken:',h2:'2) Den Antwortcode des Freundes hier einfuegen:',
+ de:{bCoop:'MULTIPLAYER (2-6 SPIELER)',title:'MULTIPLAYER - Koop mit bis zu 6 Spielern',host:'Spiel hosten',join:'Spiel beitreten',back:'Zurueck',
+  slotN:n=>'Freund '+n,mkO:'Einladungscode erstellen',h1:'Einladungscode kopieren und dem Freund schicken:',h2:'Antwortcode des Freundes hier einfuegen:',
+  add:'+ Weiteren Freund einladen',cnt:n=>n+' von 5 Freunden verbunden',discon:'Getrennt',
   j1:'1) Einladungscode des Gastgebers hier einfuegen:',j2:'2) Diesen Antwortcode kopieren und dem Gastgeber zurueckschicken:',
   copy:'Kopieren',copied:'Kopiert!',connect:'Verbinden',mkAns:'Antwortcode erstellen',goC:'Kampagne starten',goE:'Infinity starten',
   gen:'Erstelle Code (bis 6 Sekunden) ...',gotOffer:'Code erstellt. Schick ihn dem Freund.',wait:'Warte auf die Verbindung ...',
-  conn:'Verbunden! Freund spielt mit: ',connJ:'Verbunden! Warte, bis der Gastgeber das Spiel startet ...',bad:'Der Code ist ungueltig oder unvollstaendig.',
+  conn:'Verbunden! Spielt als: ',connJ:'Verbunden! Warte, bis der Gastgeber das Spiel startet ...',bad:'Der Code ist ungueltig oder unvollstaendig.',
   fail:'Verbindung fehlgeschlagen. Zurueck und nochmal versuchen.',lock:'Dein gewaehlter Held ist noch gesperrt - waehle erst einen anderen Helden.',
-  hero:'Dein Held: ',note:'Tipp: Waehle vorher im Menue deinen Helden. Gastgeber entscheidet ueber Karten, Level-Ups und Shop.',
+  hero:'Dein Held: ',note:'Tipp: Waehle vorher im Menue deinen Helden. Jeder Freund braucht einen eigenen Einladungscode. Gestartet wird mit allen, die verbunden sind (mind. 1). Gastgeber entscheidet ueber Karten, Level-Ups und Shop.',
   down:'K.O.',downSelf:'DU BIST K.O. - Ende der Welle wirst du wiederbelebt',hostBusy:'Gastgeber waehlt eine Karte ...',liveNote:'Das Spiel laeuft weiter! (Multiplayer)',
-  peerLeft:'Der Mitspieler hat die Verbindung verloren.',peerLeftB:'Mitspieler getrennt - du spielst alleine weiter',nojoin:'Dein Browser unterstuetzt WebRTC nicht.'},
- en:{bCoop:'MULTIPLAYER (2 PLAYERS)',title:'MULTIPLAYER - 2 player co-op',host:'Host a game',join:'Join a game',back:'Back',
-  h1:'1) Copy this invite code and send it to your friend:',h2:"2) Paste your friend's answer code here:",
+  peerLeft:'Die Verbindung zum Gastgeber ist weg.',peerLeftB:'Alle Mitspieler getrennt - du spielst alleine weiter',peerLeftN:n=>'Spieler P'+n+' hat die Verbindung verloren',nojoin:'Dein Browser unterstuetzt WebRTC nicht.'},
+ en:{bCoop:'MULTIPLAYER (2-6 PLAYERS)',title:'MULTIPLAYER - co-op for up to 6 players',host:'Host a game',join:'Join a game',back:'Back',
+  slotN:n=>'Friend '+n,mkO:'Create invite code',h1:'Copy this invite code and send it to your friend:',h2:"Paste your friend's answer code here:",
+  add:'+ Invite another friend',cnt:n=>n+' of 5 friends connected',discon:'Disconnected',
   j1:"1) Paste the host's invite code here:",j2:'2) Copy this answer code and send it back to the host:',
   copy:'Copy',copied:'Copied!',connect:'Connect',mkAns:'Create answer code',goC:'Start Campaign',goE:'Start Infinity',
   gen:'Creating code (up to 6 seconds) ...',gotOffer:'Code ready. Send it to your friend.',wait:'Waiting for the connection ...',
-  conn:'Connected! Your friend plays as: ',connJ:'Connected! Waiting for the host to start the game ...',bad:'That code is invalid or incomplete.',
+  conn:'Connected! Plays as: ',connJ:'Connected! Waiting for the host to start the game ...',bad:'That code is invalid or incomplete.',
   fail:'Connection failed. Go back and try again.',lock:'Your selected hero is still locked - pick another hero first.',
-  hero:'Your hero: ',note:'Tip: pick your hero in the menu first. The host decides cards, level-ups and the shop.',
+  hero:'Your hero: ',note:'Tip: pick your hero in the menu first. Every friend needs their own invite code. The game starts with everyone who is connected (at least 1). The host decides cards, level-ups and the shop.',
   down:'DOWN',downSelf:'YOU ARE DOWN - you get revived at the end of the wave',hostBusy:'Host is choosing a card ...',liveNote:'The game keeps running! (multiplayer)',
-  peerLeft:'Your partner lost the connection.',peerLeftB:'Partner disconnected - you play on alone',nojoin:'Your browser does not support WebRTC.'}
+  peerLeft:'The connection to the host was lost.',peerLeftB:'All partners disconnected - you play on alone',peerLeftN:n=>'Player P'+n+' lost the connection',nojoin:'Your browser does not support WebRTC.'}
 };
 function mt(k){const L=MPS[LANG]||MPS.en;return L[k]!==undefined?L[k]:(MPS.en[k]||k);}
 
@@ -52,11 +55,12 @@ async function mpDec(code){
   return o;
 }
 
-// ---------- WebRTC ----------
-function mpNewPC(){
+// ---------- WebRTC (eine Verbindung = ein "Peer") ----------
+function mpNewPeer(slot){return {slot,pc:null,dc:null,open:false,hello:null,inp:null,pl:null,known:new Set(),needS:false,lost:false};}
+function mpNewPC(P){
   if(typeof RTCPeerConnection==='undefined')throw new Error('nortc');
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
-  pc.onconnectionstatechange=()=>{if(MP.pc===pc&&(pc.connectionState==='failed'||pc.connectionState==='closed'))mpLost();};
+  pc.onconnectionstatechange=()=>{if(P.pc===pc&&(pc.connectionState==='failed'||pc.connectionState==='closed'))mpPeerLost(P);};
   return pc;
 }
 function mpIce(pc){
@@ -68,39 +72,57 @@ function mpIce(pc){
     setTimeout(done,6000);
   });
 }
-function mpWire(dc){
-  MP.dc=dc;
+function mpWire(P,dc){
+  P.dc=dc;
   dc.onopen=()=>{
-    MP.open=true;MP.lost=false;
-    if(MP.role==='guest')mpSend({t:'hello',ch:MP.gch,up:Object.assign({},getUp(MP.gch))});
+    P.open=true;P.lost=false;
+    if(MP.role==='guest')mpSend({t:'hello',ch:MP.gch,up:Object.assign({},getUp(MP.gch))},P);
     mpUI();
   };
-  dc.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}try{mpOnMsg(m);}catch(x){console.error(x);}};
-  dc.onclose=()=>{if(MP.dc===dc)mpLost();};
+  dc.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}try{mpOnMsg(m,P);}catch(x){console.error(x);}};
+  dc.onclose=()=>{if(P.dc===dc)mpPeerLost(P);};
 }
-function mpSend(o){
-  const dc=MP.dc;
-  if(!dc||!MP.open||dc.readyState!=='open')return;
-  try{dc.send(JSON.stringify(o));}catch(e){}
+function mpSendRaw(P,str){
+  if(!P||!P.dc||!P.open||P.dc.readyState!=='open')return;
+  try{P.dc.send(str);}catch(e){}
 }
-function mpReset(){
-  const dc=MP.dc,pc=MP.pc;
-  MP.dc=null;MP.pc=null;MP.open=false;MP.role=null;MP.inp=null;MP.hello=null;MP.lost=false;
+// P = nur an diesen Peer; ohne P: Gastgeber -> alle Gaeste, Gast -> Gastgeber
+function mpSend(o,P){
+  const s=JSON.stringify(o);
+  if(P){mpSendRaw(P,s);return;}
+  if(MP.role==='host'){for(const x of MP.peers)mpSendRaw(x,s);}
+  else mpSendRaw(MP.link,s);
+}
+function mpClosePeer(P){
+  if(!P)return;
+  const dc=P.dc,pc=P.pc;
+  P.dc=null;P.pc=null;P.open=false;P.inp=null;
   try{if(dc){dc.onopen=dc.onmessage=dc.onclose=null;dc.close();}}catch(e){}
   try{if(pc){pc.onconnectionstatechange=null;pc.close();}}catch(e){}
 }
-// Verbindung weg: Gastgeber spielt allein weiter, Gast sieht das Ende
-function mpLost(){
-  if(MP.lost)return;
-  MP.lost=true;MP.open=false;MP.inp=null;
+function mpReset(){
+  for(const P of MP.peers)mpClosePeer(P);
+  mpClosePeer(MP.link);
+  MP.peers=[];MP.link=null;MP.role=null;
+}
+// Eine Verbindung ist weg. Gastgeber: dieser Spieler faellt raus, der Rest spielt weiter (alle weg = allein weiter). Gast: Spielende.
+function mpPeerLost(P){
+  if(!P||P.lost)return;
+  P.lost=true;P.open=false;P.inp=null;
   if(G&&G.mp&&G.state!=='over'){
-    if(G.mp.role==='host'){
-      const p=G.p;
-      G.p2=null;G.ch2=null;G.mp=null;G.mpLose=false;G.mpMenu=false;
-      if(p.down){p.down=false;p.hp=Math.max(1,Math.round(p.maxhp*0.5));p.inv=2;}
-      if(G.state==='play')showOv(null);
-      setBanner(mt('peerLeftB'),'');
-    }else{
+    if(G.mp.role==='host'&&P.pl&&G.pl){
+      P.pl.gone=true;
+      if(!G.pl.some(q=>q.idx>0&&!q.gone)){
+        const p=G.pl[0];
+        G.pl=null;G.mp=null;G.mpLose=false;G.mpMenu=false;
+        if(p.down){p.down=false;p.hp=Math.max(1,Math.round(p.maxhp*0.5));p.inv=2;}
+        if(G.state==='play')showOv(null);
+        setBanner(mt('peerLeftB'),'');
+      }else{
+        if(G.pl.every(q=>q.down||q.gone))G.mpLose=true;
+        setBanner(mt('peerLeftN')(P.pl.idx+1),'');
+      }
+    }else if(G.mp.role==='client'){
       G.mpMenu=false;
       endRun(false,true);
       const os=$('overStats');if(os)os.insertAdjacentHTML('beforeend','<br><b style="color:#ff9a3c">'+mt('peerLeft')+'</b>');
@@ -108,19 +130,20 @@ function mpLost(){
   }
   mpUI();
 }
-function mpOnMsg(m){
+function mpOnMsg(m,P){
   switch(m.t){
     case 'hello':
-      if(MP.role!=='host')return;
-      MP.hello={ch:CHARS[m.ch]?m.ch:'mage',up:m.up&&typeof m.up==='object'?m.up:{}};
+      if(MP.role!=='host'||!P)return;
+      P.hello={ch:CHARS[m.ch]?m.ch:'mage',up:m.up&&typeof m.up==='object'?m.up:{}};
       mpUI();break;
     case 'start':
       if(MP.role!=='guest')return;
       mpShow(false);
       mpClientStart(m);
       break;
-    case 'in':if(MP.role==='host')MP.inp=m;break;
+    case 'in':if(MP.role==='host'&&P)P.inp=m;break;
     case 's':if(G&&G.mp&&G.mp.role==='client'&&G.state==='play')mpApplySnap(m);break;
+    case 'ss':mpApplyStats(m);break;
     case 'st':if(G&&G.mp&&G.mp.role==='client')G.mp.hostSt=m.st;break;
     case 'coin':{const v=+m.v;if(isFinite(v)&&v>0&&v<1e6){save.coins+=v;persist();}break;}
     case 'tp':if(G&&G.mp&&G.mp.role==='client'&&G.p){G.p.x=+m.x||G.p.x;G.p.y=+m.y||G.p.y;}break;
@@ -133,20 +156,29 @@ function mpOnMsg(m){
 // ---------- Spiel starten (Gastgeber) ----------
 function mpHeroOk(id){const c=CHARS[id];return !!c&&!(c.secret&&!save.secret)&&!(c.price&&!owned(id));}
 function mpHostStart(mode){
-  if(!MP.open||MP.role!=='host'||!MP.hello)return;
+  if(MP.role!=='host')return;
+  const ps=MP.peers.filter(P=>P&&P.open&&P.hello&&!P.lost).slice(0,MP.MAXG);
+  if(!ps.length)return;
   if(!mpHeroOk(sel)){mpSay(mt('lock'),'#ff8a8a');return;}
-  const up2={},src=MP.hello.up||{};
-  for(const k of UPK){const v=Math.floor(+src[k]);up2[k]=isFinite(v)?Math.max(0,Math.min(60,v)):0;}
-  const hs=sel,gch=MP.hello.ch,seed=randomSeed();
+  // nicht fertig verbundene Plaetze schliessen
+  for(const P of MP.peers)if(P&&!ps.includes(P))mpClosePeer(P);
+  MP.peers=ps;
   G=null;
-  startRun(mode,seed,{mp:{role:'host',known:new Set(),up2,sDirty:true,coinAcc:0,lastBn:null,stale:false,ign:0}});
+  startRun(mode,randomSeed(),{mp:{role:'host',sDirty:true,stale:false,lastBn:null,ssMsg:null}});
   if(!G||!G.mp)return;
-  G.p1=G.p;G.ch2=CHARS[gch];
-  G.p2=mpNewPlayer(G.p.x+50,G.p.y,true);
+  const host=G.p;host.idx=0;host.ch=G.ch;G.pl=[host];
+  ps.forEach((P,i)=>{
+    const a=i*Math.PI*2/ps.length,q=mpNewPlayer(host.x+Math.cos(a)*50,host.y+Math.sin(a)*50,true);
+    const src=P.hello.up||{},up={};
+    for(const k of UPK){const v=Math.floor(+src[k]);up[k]=isFinite(v)?Math.max(0,Math.min(60,v)):0;}
+    q.idx=i+1;q.ch=CHARS[P.hello.ch]||CHARS.mage;q.up=up;q.peer=P;q.ign=0;q.coinAcc=0;
+    P.pl=q;P.known=new Set();P.needS=false;G.pl.push(q);
+  });
   computeStats();
-  G.p2.hp=G.p2.maxhp;
+  for(const q of G.pl)if(q.idx>0)q.hp=q.maxhp;
   mpShow(false);
-  mpSend({t:'start',seed:G.seed,mode,diff:G.diff,hostCh:hs,gx:Math.round(G.p2.x),gy:Math.round(G.p2.y),hx:Math.round(G.p.x),hy:Math.round(G.p.y)});
+  const chs=G.pl.map(q=>q.ch.id),pos=G.pl.map(q=>[Math.round(q.x),Math.round(q.y)]);
+  ps.forEach((P,i)=>mpSend({t:'start',seed:G.seed,mode,diff:G.diff,you:i+1,chs,pos},P));
 }
 
 // ---------- Lobby ----------
@@ -162,68 +194,106 @@ function mpView(v){
 }
 function mpUI(){
   if(!mpEl)return;
-  const c=MP.open&&MP.hello?CHARS[MP.hello.ch]:null;
-  mq('mpStart').style.display=(MP.role==='host'&&MP.open&&MP.hello)?'':'none';
-  if(MP.role==='host'&&MP.open&&MP.hello)mpSay(mt('conn')+chT(c,'name'),'#7dff8a');
-  else if(MP.role==='guest'&&MP.open)mpSay(mt('connJ'),'#7dff8a');
+  if(MP.role==='host'){
+    let n=0;
+    MP.slots.forEach((S,s)=>{
+      const P=MP.peers[s];let tx='',col='#ffd23f';
+      if(P&&P.lost){tx=mt('discon');col='#ff8a8a';}
+      else if(P&&P.open&&P.hello){tx=mt('conn')+chT(CHARS[P.hello.ch],'name');col='#7dff8a';n++;}
+      else if(P&&P.open){tx=mt('wait');}
+      S.ss.textContent=tx;S.ss.style.color=col;
+    });
+    mq('mpStart').style.display=n?'':'none';
+    mq('mpAdd').style.display=MP.slots.length<MP.MAXG?'':'none';
+    mpSay(mt('cnt')(n),n?'#7dff8a':'#ffd23f');
+  }else if(MP.role==='guest'&&MP.link&&MP.link.open)mpSay(mt('connJ'),'#7dff8a');
+}
+function mpSlotLang(S,s){
+  S.sn.textContent=mt('slotN')(s+1);S.mk.textContent=mt('mkO');S.cp.textContent=mt('copy');S.h2.textContent=mt('h2');S.cn.textContent=mt('connect');
+  S.h1.textContent=mt('h1');
 }
 function mpLang(){
   const b=mq('bCoop');if(b)b.textContent=mt('bCoop');
   if(!mpEl)return;
   const set=(id,k)=>{const e=mq(id);if(e)e.textContent=mt(k);};
-  set('mpT','title');set('mpHost','host');set('mpJoin','join');set('mpBack','back');set('mpH1','h1');set('mpH2','h2');set('mpJ1','j1');set('mpJ2','j2');
-  set('mpCopyO','copy');set('mpCopyA','copy');set('mpConn','connect');set('mpMake','mkAns');set('mpGoC','goC');set('mpGoE','goE');set('mpNote','note');
+  set('mpT','title');set('mpHost','host');set('mpJoin','join');set('mpBack','back');set('mpJ1','j1');set('mpJ2','j2');
+  set('mpCopyA','copy');set('mpMake','mkAns');set('mpGoC','goC');set('mpGoE','goE');set('mpNote','note');set('mpAdd','add');
+  MP.slots.forEach((S,s)=>mpSlotLang(S,s));
 }
-async function mpCopy(id,btn){
-  const ta=mq(id);if(!ta.value)return;
+async function mpCopy(ta,btn){
+  if(!ta.value)return;
   ta.select();
   try{if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(ta.value);else document.execCommand('copy');}catch(e){try{document.execCommand('copy');}catch(x){}}
   btn.textContent=mt('copied');setTimeout(()=>{btn.textContent=mt('copy');},1200);
 }
+// Ein Platz fuer einen Freund (Einladungscode erstellen, Antwortcode einfuegen)
+function mpAddSlot(){
+  const s=MP.slots.length;
+  if(s>=MP.MAXG)return;
+  const el=document.createElement('div');el.className='mpslot';
+  el.innerHTML='<div class="mpl mpSN"></div><button class="lbtn mpMk"></button><div class="mpl mpH1"></div><textarea class="mpOf" readonly spellcheck="false"></textarea><button class="lbtn mpCp"></button>'
+   +'<div class="mpl mpH2"></div><textarea class="mpAn" spellcheck="false"></textarea><button class="lbtn mpCn"></button><div class="mpSS"></div>';
+  const g=c=>el.querySelector('.'+c);
+  const S={el,sn:g('mpSN'),mk:g('mpMk'),h1:g('mpH1'),of:g('mpOf'),cp:g('mpCp'),h2:g('mpH2'),an:g('mpAn'),cn:g('mpCn'),ss:g('mpSS')};
+  el.querySelectorAll('textarea').forEach(t=>t.addEventListener('keydown',e=>e.stopPropagation()));
+  S.mk.onclick=async()=>{
+    mpClosePeer(MP.peers[s]);
+    const P=MP.peers[s]=mpNewPeer(s);
+    S.of.value='';S.an.value='';S.ss.textContent=mt('gen');S.ss.style.color='#ffd23f';
+    try{
+      P.pc=mpNewPC(P);mpWire(P,P.pc.createDataChannel('pl'));
+      await P.pc.setLocalDescription(await P.pc.createOffer());
+      await mpIce(P.pc);
+      S.of.value=await mpEnc({t:'offer',sdp:P.pc.localDescription.sdp});
+      S.ss.textContent=mt('gotOffer');
+    }catch(e){console.error(e);S.ss.textContent=e&&e.message==='nortc'?mt('nojoin'):mt('fail');S.ss.style.color='#ff8a8a';}
+  };
+  S.cp.onclick=e=>mpCopy(S.of,e.currentTarget);
+  S.cn.onclick=async()=>{
+    const P=MP.peers[s];
+    if(MP.role!=='host'||!P||!P.pc)return;
+    try{
+      const o=await mpDec(S.an.value);
+      if(o.t!=='answer')throw new Error('type');
+      await P.pc.setRemoteDescription({type:'answer',sdp:o.sdp});
+      S.ss.textContent=mt('wait');S.ss.style.color='#ffd23f';
+    }catch(e){console.error(e);S.ss.textContent=mt('bad');S.ss.style.color='#ff8a8a';}
+  };
+  mq('mpSlots').appendChild(el);
+  MP.slots.push(S);
+  mpSlotLang(S,s);
+  mpUI();
+}
 function mpBuild(){
   const par=$('title').parentNode;
   const st=document.createElement('style');
-  st.textContent='#mpov{z-index:60;background:rgba(10,8,18,.97)!important}#mpov .mpbox{max-width:760px;width:92%}#mpov h2{margin:0 0 14px;font-size:22px}#mpov textarea{width:100%;height:84px;box-sizing:border-box;background:#14102a;color:#cfe8ff;border:3px solid #0d0b14;font:11px monospace;margin:6px 0;resize:none}#mpov .mpl{margin-top:12px;text-align:left;font-size:14px}#mpov button{margin:4px}#mpSt{min-height:24px;margin:12px 0;font-size:15px}#mpNote{font-size:12px;opacity:.75;margin:8px 0}';
+  st.textContent='#mpov{z-index:60;background:rgba(10,8,18,.97)!important}#mpov .mpbox{max-width:760px;width:92%;max-height:92vh;overflow-y:auto}#mpov h2{margin:0 0 14px;font-size:22px}#mpov textarea{width:100%;height:84px;box-sizing:border-box;background:#14102a;color:#cfe8ff;border:3px solid #0d0b14;font:11px monospace;margin:6px 0;resize:none}#mpov .mpslot textarea{height:52px}#mpov .mpslot{border:3px solid #0d0b14;background:rgba(255,255,255,.05);padding:6px 12px 8px;margin:8px 0;text-align:left}#mpov .mpSN{font-size:15px;color:#7dd3ff;margin:2px 0 4px}#mpov .mpSS{min-height:20px;font-size:13px;margin-top:4px}#mpov .mpl{margin-top:8px;text-align:left;font-size:14px}#mpov button{margin:4px}#mpSt{min-height:24px;margin:12px 0;font-size:15px}#mpNote{font-size:12px;opacity:.75;margin:8px 0}';
   document.head.appendChild(st);
   mpEl=document.createElement('div');mpEl.id='mpov';mpEl.className='ov bgv';
   mpEl.innerHTML='<div class="mpbox"><h2 id="mpT"></h2>'
    +'<div id="mpMain"><button class="lbtn" id="mpHost"></button> <button class="lbtn" id="mpJoin"></button></div>'
-   +'<div id="mpHostP" style="display:none"><div class="mpl" id="mpH1"></div><textarea id="mpOffer" readonly spellcheck="false"></textarea><button class="lbtn" id="mpCopyO"></button>'
-   +'<div class="mpl" id="mpH2"></div><textarea id="mpAnsIn" spellcheck="false"></textarea><button class="lbtn" id="mpConn"></button>'
+   +'<div id="mpHostP" style="display:none"><div id="mpSlots"></div><button class="lbtn" id="mpAdd"></button>'
    +'<div id="mpStart" style="display:none"><button class="lbtn" id="mpGoC"></button> <button class="lbtn" id="mpGoE"></button></div></div>'
    +'<div id="mpJoinP" style="display:none"><div class="mpl" id="mpJ1"></div><textarea id="mpOfferIn" spellcheck="false"></textarea><button class="lbtn" id="mpMake"></button>'
    +'<div class="mpl" id="mpJ2"></div><textarea id="mpAns" readonly spellcheck="false"></textarea><button class="lbtn" id="mpCopyA"></button></div>'
    +'<div id="mpSt"></div><div id="mpNote"></div><button class="lbtn" id="mpBack"></button></div>';
   par.appendChild(mpEl);
   mpEl.querySelectorAll('textarea').forEach(t=>t.addEventListener('keydown',e=>e.stopPropagation()));
-  mq('mpHost').onclick=async()=>{
-    mpReset();mpView('host');mq('mpOffer').value='';mq('mpAnsIn').value='';mpSay(mt('gen'));
-    try{
-      MP.role='host';MP.pc=mpNewPC();mpWire(MP.pc.createDataChannel('pl'));
-      await MP.pc.setLocalDescription(await MP.pc.createOffer());
-      await mpIce(MP.pc);
-      mq('mpOffer').value=await mpEnc({t:'offer',sdp:MP.pc.localDescription.sdp});
-      mpSay(mt('gotOffer'));
-    }catch(e){console.error(e);mpSay(e&&e.message==='nortc'?mt('nojoin'):mt('fail'),'#ff8a8a');}
+  mq('mpHost').onclick=()=>{
+    mpReset();MP.role='host';MP.slots=[];mq('mpSlots').innerHTML='';
+    mpView('host');mpAddSlot();
   };
-  mq('mpConn').onclick=async()=>{
-    if(MP.role!=='host'||!MP.pc)return;
-    try{
-      const o=await mpDec(mq('mpAnsIn').value);
-      if(o.t!=='answer')throw new Error('type');
-      await MP.pc.setRemoteDescription({type:'answer',sdp:o.sdp});
-      mpSay(mt('wait'));
-    }catch(e){console.error(e);mpSay(mt('bad'),'#ff8a8a');}
-  };
-  mq('mpJoin').onclick=()=>{mpReset();mpView('join');mq('mpOfferIn').value='';mq('mpAns').value='';mpSay('');};
+  mq('mpAdd').onclick=()=>mpAddSlot();
+  mq('mpJoin').onclick=()=>{mpReset();MP.slots=[];mpView('join');mq('mpOfferIn').value='';mq('mpAns').value='';mpSay('');};
   mq('mpMake').onclick=async()=>{
     try{
       const o=await mpDec(mq('mpOfferIn').value);
       if(o.t!=='offer')throw new Error('type');
       mpReset();MP.role='guest';MP.gch=mpHeroOk(sel)?sel:'mage';
       mpSay(mt('gen'));
-      const pc=MP.pc=mpNewPC();
-      pc.ondatachannel=e=>mpWire(e.channel);
+      const P=MP.link=mpNewPeer(0);
+      const pc=P.pc=mpNewPC(P);
+      pc.ondatachannel=e=>mpWire(P,e.channel);
       await pc.setRemoteDescription({type:'offer',sdp:o.sdp});
       await pc.setLocalDescription(await pc.createAnswer());
       await mpIce(pc);
@@ -231,18 +301,17 @@ function mpBuild(){
       mpSay(mt('wait'));
     }catch(e){console.error(e);mpSay(e&&e.message==='nortc'?mt('nojoin'):mt('bad'),'#ff8a8a');}
   };
-  mq('mpCopyO').onclick=e=>mpCopy('mpOffer',e.currentTarget);
-  mq('mpCopyA').onclick=e=>mpCopy('mpAns',e.currentTarget);
+  mq('mpCopyA').onclick=e=>mpCopy(mq('mpAns'),e.currentTarget);
   mq('mpGoC').onclick=()=>mpHostStart('campaign');
   mq('mpGoE').onclick=()=>mpHostStart('endless');
   mq('mpBack').onclick=()=>{
-    if(MP.view!=='main'){mpReset();mpView('main');mpSay('');return;}
+    if(MP.view!=='main'){mpReset();MP.slots=[];mpView('main');mpSay('');return;}
     mpShow(false);showOv('menu');
   };
   addEventListener('keydown',e=>{if(e.code==='Escape'&&mpEl.classList.contains('show')&&!G)mq('mpBack').click();});
 }
 function mpOpenLobby(){
-  mpReset();mpView('main');mpSay('');
+  mpReset();MP.slots=[];mpView('main');mpSay('');
   showOv('menu');mpShow(true);mpLang();
 }
 

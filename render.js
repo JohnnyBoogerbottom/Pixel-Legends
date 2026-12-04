@@ -191,7 +191,7 @@ function drawWorld(){
   for(const k of G.pk)if(k.x>cx-20&&k.x<cx+W+20&&k.y>cyy-20&&k.y<cyy+H+20)drawPickup(k);
   const list=[];
   for(const e of G.en)if(e.x>cx-160&&e.x<cx+W+160&&e.y>cyy-200&&e.y<cyy+H+200)list.push({y:e.y,e});
-  list.push({y:G.p.y,hero:true});if(G.p2&&!G.p2.down)list.push({y:G.p2.y,hero:true,two:true});
+  list.push({y:G.p.y,hero:true});if(G.pl)for(const q of G.pl)if(q!==G.p&&!q.down&&!q.gone)list.push({y:q.y,hero:true,two:q});
   for(const tr of TREES)if(tr.ox>cx-100&&tr.ox<cx+W&&tr.oy>cyy-110&&tr.oy<cyy+H)list.push({y:tr.b,tree:tr});
   for(const b of G.pr)list.push({y:b.y+28,pr:b});
   for(const b of G.eb)list.push({y:b.y+28,eb:b});
@@ -199,8 +199,8 @@ function drawWorld(){
   list.sort((a,b)=>a.y-b.y);
   const p=G.p;
   ctx.fillStyle='rgba(0,0,0,0.32)';ctx.fillRect(Math.round(p.x-16),Math.round(p.y+14),32,6);
-  for(const o of list){if(o.hero){if(o.two){asP2(drawHero);txt('P2',G.p2.x,G.p2.y-52,12,'#7dd3ff','center');}else if(p.hp>0&&!p.down)drawHero();}else if(o.shop)drawShopKeeper();else if(o.tree)drawTree(o.tree);else if(o.pr)drawProj(o.pr);else if(o.eb)drawEBul(o.eb);else drawEnemy(o.e);}
-  drawDying(cx,cyy);if(G.p2)drawP2Extras();
+  for(const o of list){if(o.hero){if(o.two){asP(o.two,drawHero);txt('P'+(o.two.idx+1),o.two.x,o.two.y-52,12,mpCol(o.two.idx),'center');}else if(p.hp>0&&!p.down)drawHero();}else if(o.shop)drawShopKeeper();else if(o.tree)drawTree(o.tree);else if(o.pr)drawProj(o.pr);else if(o.eb)drawEBul(o.eb);else drawEnemy(o.e);}
+  drawDying(cx,cyy);if(G.pl)drawP2Extras();
   // Spin & Klingen
   if(p.spin>0){
     for(let i=0;i<4;i++){const a=p.spinA+i*Math.PI/2;ctx.save();ctx.translate(Math.round(p.x+Math.cos(a)*110),Math.round(p.y-6+Math.sin(a)*110));ctx.rotate(a+Math.PI/2+Math.PI);ctx.drawImage(swordImg(G.ch.swordCol||['#e6eaf2','#fff']),-9,-22,18,44);ctx.restore();}
